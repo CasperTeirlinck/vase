@@ -16,8 +16,8 @@ use super::super::theme::{accent, active_text, role, text_col, vase_mark_bezier}
 use super::super::{bar_height, FONT_SIZE};
 use super::{app_icons, badge_dot, clipped_content, prefix_dot, prompt_label, strip_label, Parts, TabBar};
 
-/// Inset of a stack's floating strip inside its rect, on both sides. The screen's bar runs the full width,
-/// flush with the tiled windows below it.
+/// Inset of a stack's floating strip inside its rect, on both sides. A flush bar (the screen's, or a
+/// stack's that spans the screen) runs the full width instead, flush with the tiled windows below it.
 const INSET: f64 = 8.0;
 /// Padding between the strip's rounded end and its first content.
 const PAD: f64 = 9.0;
@@ -39,7 +39,7 @@ const DOT_D: f64 = 7.0;
 
 impl TabBar {
     pub(super) fn show_glass(&mut self, bar: &Bar) -> BarHits {
-        let inset = strip_inset(bar.main);
+        let inset = strip_inset(bar.flush);
         let dot_x = bar.rect.w - inset - PAD - DOT_D;
         // Windowless apps trail the tabs as bare icons, between the last tab and the prefix dot. Both
         // sit in the panel's own coordinates, outside the strip-local content view.
@@ -47,7 +47,14 @@ impl TabBar {
         let content_end = icons.first().copied().unwrap_or(dot_x);
         // Tabs stop short of whatever trails them; a stack bar has neither, so its content runs to the strip's end.
         let content_w = if bar.main { content_end - inset - PAD } else { bar.rect.w - 2.0 * inset - PAD };
-        let (parts, left) = self.begin_glass(bar.rect, content_w, bar.main, bar.position);
+        // A flush bar squares off its outer edge: the screen's bar sits on the edge the config names,
+        // a flush stack bar always abuts upward (the screen edge, or the tab bar above it).
+        let edge = match (bar.main, bar.flush) {
+            (true, _) => Some(bar.position),
+            (false, true) => Some(Position::Top),
+            (false, false) => None,
+        };
+        let (parts, left) = self.begin_glass(bar.rect, content_w, bar.main, edge);
         let font = chrome_font(FONT_SIZE);
         let mut labels: Vec<Retained<NSTextField>> = parts.glyph.into_iter().collect();
         let segments = segments(bar.tabs, left, &measure);
@@ -108,7 +115,7 @@ impl TabBar {
 
     pub(super) fn prompt_glass(&mut self, rect: Rect, position: Position, prompt: &str) {
         // Full width: the command line has no prefix dot to avoid.
-        let (parts, x) = self.begin_glass(rect, rect.w - PAD, true, position);
+        let (parts, x) = self.begin_glass(rect, rect.w - PAD, true, Some(position));
         let text = segment(prompt, &chrome_font(FONT_SIZE), &text_col(), None);
         let label = prompt_label(self.mtm, &text, x, rect.w);
         parts.content.addSubview(&label);
@@ -118,10 +125,10 @@ impl TabBar {
 
     /// Place the panel, lay the glass strip in it, and draw the leading mark. Returns the parts to
     /// fill and the strip-local x the content starts at.
-    fn begin_glass(&self, rect: Rect, content_w: f64, main: bool, position: Position) -> (Parts, f64) {
+    fn begin_glass(&self, rect: Rect, content_w: f64, main: bool, edge: Option<Position>) -> (Parts, f64) {
         let container = self.panel.place(rect);
         let scale = self.panel.scale();
-        let inset = strip_inset(main);
+        let inset = strip_inset(edge.is_some());
         let strip_w = (rect.w - 2.0 * inset).max(0.0);
         let h = bar_height();
         // The strip's own view is what the glass owns (or, for the screen's bar, rides on); the clipped
@@ -130,14 +137,14 @@ impl TabBar {
         let inner = NSView::initWithFrame(NSView::alloc(self.mtm), NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(strip_w, h)));
         let (content, layer) = clipped_content(self.mtm, content_w, scale);
         inner.addSubview(&content);
-        if main {
+        if let Some(edge) = edge {
             // Flush against a screen edge: overhang the glass past that edge inside a clipping wrapper,
             // cutting its rounded corners there flat so the strip fills the screen corners. Clipping,
             // not maskedCorners, because Liquid Glass draws its shape from its own cornerRadius and
             // ignores the layer mask. The content rides on top as a sibling, in visible coordinates.
             // (view coordinates are y-up)
             let r = h / 2.0;
-            let glass_y = match position {
+            let glass_y = match edge {
                 Position::Bottom => -r,
                 Position::Top => 0.0,
             };
@@ -199,9 +206,9 @@ fn segments(tabs: &[BarTab], left: f64, measure: Measure) -> Vec<Segment> {
         .collect()
 }
 
-/// Side inset of the strip: the screen's bar runs edge to edge, a stack bar floats inside its rect.
-fn strip_inset(main: bool) -> f64 {
-    if main {
+/// Side inset of the strip: a flush bar runs edge to edge, a floating stack bar sits inside its rect.
+fn strip_inset(flush: bool) -> f64 {
+    if flush {
         0.0
     } else {
         INSET

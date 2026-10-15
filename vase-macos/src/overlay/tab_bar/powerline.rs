@@ -88,7 +88,7 @@ impl TabBar {
     }
 
     pub(super) fn prompt_powerline(&mut self, rect: Rect, position: Position, prompt: &str) {
-        let bar = Bar { rect, tabs: &[], apps: &[], selected: 0, main: true, armed: false, position };
+        let bar = Bar { rect, tabs: &[], apps: &[], selected: 0, main: true, armed: false, flush: true, position };
         let layout = powerline::layout(&bar, &mark(), &measure).bare();
         // Full width: the command line has no prefix dot to avoid.
         let parts = self.begin_powerline(&layout, rect.w);
