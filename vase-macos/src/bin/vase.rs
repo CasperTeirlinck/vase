@@ -132,39 +132,43 @@ fn run_event_loop(mtm: objc2::MainThreadMarker, daemon: &Rc<RefCell<Vase>>, tap:
     let mode = unsafe { NSDefaultRunLoopMode };
     let mut wake = 0u32;
     while !vase_macos::should_quit() && !daemon.borrow().quit_requested() {
-        // Block up to ~25 ms for the next event (keeps the prefix-number timeout crisp), dispatch it, then drain any others.
-        // Servicing events here also drives the CFRunLoop (the tap is on common modes) and lets the status-item menu act.
-        let deadline = NSDate::dateWithTimeIntervalSinceNow(0.025);
-        if let Some(event) = app.nextEventMatchingMask_untilDate_inMode_dequeue(NSEventMask::Any, Some(&deadline), mode, true) {
-            app.sendEvent(&event);
-            let past = NSDate::distantPast();
-            while let Some(event) = app.nextEventMatchingMask_untilDate_inMode_dequeue(NSEventMask::Any, Some(&past), mode, true) {
+        // A hand-rolled event loop gets no per-event pool from `NSApplication::run`, so drain one each pass or every
+        // autoreleased AppKit object (running apps, screens, dates) lives forever.
+        objc2::rc::autoreleasepool(|_| {
+            // Block up to ~25 ms for the next event (keeps the prefix-number timeout crisp), dispatch it, then drain any others.
+            // Servicing events here also drives the CFRunLoop (the tap is on common modes) and lets the status-item menu act.
+            let deadline = NSDate::dateWithTimeIntervalSinceNow(0.025);
+            if let Some(event) = app.nextEventMatchingMask_untilDate_inMode_dequeue(NSEventMask::Any, Some(&deadline), mode, true) {
                 app.sendEvent(&event);
+                let past = NSDate::distantPast();
+                while let Some(event) = app.nextEventMatchingMask_untilDate_inMode_dequeue(NSEventMask::Any, Some(&past), mode, true) {
+                    app.sendEvent(&event);
+                }
             }
-        }
-        tap.poll_reenable();
-        // Menu-bar actions queued from the AppKit side.
-        if vase_macos::take_new_tab() {
-            daemon.borrow_mut().dispatch(Command::NewTab);
-        }
-        if vase_macos::take_reload_config() {
-            daemon.borrow_mut().reload_config();
-        }
-        if vase_macos::take_resync() {
-            daemon.borrow_mut().resync();
-        }
-        if vase_macos::take_help() {
-            daemon.borrow_mut().toggle_help();
-        }
-        daemon.borrow_mut().tick_tab_entry();
-        daemon.borrow_mut().tick_switcher();
-        daemon.borrow_mut().tick_pane_picker();
-        daemon.borrow_mut().tick_reframe();
-        wake += 1;
-        // The window-list diff is expensive, so reconcile only every ~4th wake (~100 ms).
-        if wake % 4 == 0 {
-            daemon.borrow_mut().reconcile();
-            daemon.borrow_mut().warm_icons();
-        }
+            tap.poll_reenable();
+            // Menu-bar actions queued from the AppKit side.
+            if vase_macos::take_new_tab() {
+                daemon.borrow_mut().dispatch(Command::NewTab);
+            }
+            if vase_macos::take_reload_config() {
+                daemon.borrow_mut().reload_config();
+            }
+            if vase_macos::take_resync() {
+                daemon.borrow_mut().resync();
+            }
+            if vase_macos::take_help() {
+                daemon.borrow_mut().toggle_help();
+            }
+            daemon.borrow_mut().tick_tab_entry();
+            daemon.borrow_mut().tick_switcher();
+            daemon.borrow_mut().tick_pane_picker();
+            daemon.borrow_mut().tick_reframe();
+            wake += 1;
+            // The window-list diff is expensive, so reconcile only every ~4th wake (~100 ms).
+            if wake % 4 == 0 {
+                daemon.borrow_mut().reconcile();
+                daemon.borrow_mut().warm_icons();
+            }
+        });
     }
 }
