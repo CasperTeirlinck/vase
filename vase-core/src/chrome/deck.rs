@@ -166,7 +166,7 @@ impl<C: Painter> Deck<C> {
                 BarTab { icons, badges, label, zoomed: *zoomed, number: i + 1, dim, off_workspace, hotkey }
             })
             .collect();
-        let bar = Bar { rect: bar_rect, tabs: &bar_tabs, apps: ctx.windowless, selected, main: true, armed: ctx.prefix_armed, position: ctx.bar_position };
+        let bar = Bar { rect: bar_rect, tabs: &bar_tabs, apps: ctx.windowless, selected, main: true, armed: ctx.prefix_armed, flush: true, position: ctx.bar_position };
         let hits = self.painter.bar(&bar);
         self.bar_map = Some(BarMap { rect: bar_rect, hits, apps: ctx.windowless.to_vec() });
     }
@@ -174,7 +174,7 @@ impl<C: Painter> Deck<C> {
     fn sync_stack_bars(&mut self, model: &Model, ctx: &Context) {
         let stacks = model.stacks();
         #[allow(clippy::type_complexity)]
-        let bars: Vec<(Rect, Vec<BarTab>, usize)> = stacks
+        let bars: Vec<(Rect, Vec<BarTab>, usize, bool)> = stacks
             .iter()
             .map(|stack| {
                 let tabs: Vec<BarTab> = stack
@@ -200,10 +200,11 @@ impl<C: Painter> Deck<C> {
                         BarTab { icons: vec![app], badges: vec![badged], label, zoomed: false, number: i + 1, dim: false, off_workspace, hotkey: false }
                     })
                     .collect();
-                (Rect::new(stack.rect.x, stack.rect.y, stack.rect.w, super::bar_height()), tabs, stack.selected)
+                (Rect::new(stack.rect.x, stack.rect.y, stack.rect.w, super::bar_height()), tabs, stack.selected, stack.flush)
             })
             .collect();
-        let strips: Vec<Bar> = bars.iter().map(|(rect, tabs, selected)| Bar { rect: *rect, tabs, apps: &[], selected: *selected, main: false, armed: false, position: ctx.bar_position }).collect();
+        let strips: Vec<Bar> =
+            bars.iter().map(|(rect, tabs, selected, flush)| Bar { rect: *rect, tabs, apps: &[], selected: *selected, main: false, armed: false, flush: *flush, position: ctx.bar_position }).collect();
         let hits = self.painter.stack_bars(&strips);
         self.stack_hits = strips.iter().zip(hits).zip(&stacks).map(|((strip, hits), stack)| (strip.rect, hits, stack.items.clone())).collect();
     }

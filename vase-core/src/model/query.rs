@@ -11,6 +11,8 @@ pub struct StackBar {
     pub selected: usize,
     /// This stack is its tab's focused pane.
     pub focused: bool,
+    /// The stack spans its screen's full width, flush with the top of the content area.
+    pub flush: bool,
 }
 
 impl Model {
@@ -184,6 +186,10 @@ impl Model {
                     bar.rect = screen.rect;
                 }
             }
+            // After the zoom stretch, so a zoomed stack reads flush too.
+            for bar in &mut bars {
+                bar.flush = bar.rect.x == screen.rect.x && bar.rect.y == screen.rect.y && bar.rect.w == screen.rect.w;
+            }
             out.append(&mut bars);
         }
         out
@@ -217,7 +223,7 @@ fn collect_stacks(node: &Node, area: Rect, focused: PaneId, out: &mut Vec<StackB
                 Some(Pane::Window(_)) => items[..*selected].iter().filter(|p| matches!(p, Pane::Window(_))).count(),
                 _ => 0,
             };
-            out.push(StackBar { rect: area, items: win_items, selected: sel, focused: *id == focused });
+            out.push(StackBar { rect: area, items: win_items, selected: sel, focused: *id == focused, flush: false });
         }
         Node::Split { dir, ratios, children } => {
             let mut offset = 0.0;

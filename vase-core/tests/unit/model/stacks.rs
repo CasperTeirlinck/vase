@@ -90,10 +90,11 @@ fn split_with_a_stack() -> Model {
 fn a_zoomed_stack_bar_spans_the_screen_the_stack_now_fills() {
     let mut m = split_with_a_stack();
     assert_eq!(m.stacks()[0].rect, Rect::new(0.0, 0.0, 50.0, 100.0), "unzoomed it sits in its half");
+    assert!(!m.stacks()[0].flush, "half the screen wide, so its bar floats");
     m.screens[0].tabs[0].zoomed = true;
     // Zoomed, the stack covers the screen, so its bar has to span the screen too rather than hang
     // over the middle of the window.
-    assert_eq!(m.stacks(), vec![StackBar { rect: SCREEN, items: vec![win(1), win(3)], selected: 0, focused: true }]);
+    assert_eq!(m.stacks(), vec![StackBar { rect: SCREEN, items: vec![win(1), win(3)], selected: 0, focused: true, flush: true }]);
 }
 
 #[test]
@@ -108,7 +109,7 @@ fn zooming_a_pane_hides_the_bars_of_the_stacks_it_covers() {
 fn stacks_reports_the_stack_rect_and_items() {
     let (m, _) = apply(one(&[win(1), win(2)]), Command::Stackify);
     let (m, _) = apply(m, Command::FillPane(win(2))); // stack [W1, W2] sel 1
-    assert_eq!(m.stacks(), vec![StackBar { rect: SCREEN, items: vec![win(1), win(2)], selected: 1, focused: true }]);
+    assert_eq!(m.stacks(), vec![StackBar { rect: SCREEN, items: vec![win(1), win(2)], selected: 1, focused: true, flush: true }]);
 }
 
 #[test]

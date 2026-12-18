@@ -206,7 +206,7 @@ impl Painter for D2DPainter {
 
     fn prompt(&mut self, rect: Rect, position: Position, text: &str) {
         // The command line owns the bar: the mark stays, the tabs do not.
-        let bare = self.lay_out(&Bar { rect, tabs: &[], apps: &[], selected: 0, main: true, armed: false, position }).bare();
+        let bare = self.lay_out(&Bar { rect, tabs: &[], apps: &[], selected: 0, main: true, armed: false, flush: true, position }).bare();
         Self::paint_bar(&self.gpu, &self.icons, &mut self.bar, &bare, Some(text), &[]);
         self.gpu.commit();
     }

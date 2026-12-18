@@ -25,6 +25,8 @@ pub struct Bar<'a> {
     pub main: bool,
     /// The prefix chord is armed.
     pub armed: bool,
+    /// The bar spans its screen edge to edge, so a style that floats stack bars draws this one flush.
+    pub flush: bool,
     /// Screen edge the bar sits flush against. A stack bar floats mid-screen and ignores it.
     pub position: Position,
 }
