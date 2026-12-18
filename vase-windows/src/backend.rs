@@ -7,7 +7,7 @@ use std::ffi::c_void;
 use windows::core::{BOOL, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
-use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFO, MONITORINFOEXW};
+use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, HMONITOR, MONITORINFO, MONITORINFOEXW};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
@@ -31,7 +31,7 @@ use windows::core::w;
 /// The shell namespace folder that lists classic and packaged apps together.
 const APPS_FOLDER: PCWSTR = w!("shell:AppsFolder");
 
-use crate::win32::{ex_style, from_wide, hwnd_of, id_of, rect_of, style, to_wide};
+use crate::win32::{ex_style, from_wide, hwnd_of, id_of, logical, monitors, physical, rect_of, style, to_wide};
 
 pub struct WindowsBackend {
     /// Last-seen info, so a window that has dropped off the live list still resolves.
@@ -78,7 +78,7 @@ impl WindowsBackend {
     fn info(&self, hwnd: HWND) -> Option<WindowInfo> {
         let mut pid = 0u32;
         let _ = unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
-        Some(WindowInfo { id: id_of(hwnd), pid: pid as i32, app: process_name(pid).unwrap_or_default(), title: window_title(hwnd), frame: visible_frame(hwnd)?, layer: layer_of(hwnd) })
+        Some(WindowInfo { id: id_of(hwnd), pid: pid as i32, app: process_name(pid).unwrap_or_default(), title: window_title(hwnd), frame: logical(visible_frame(hwnd)?), layer: layer_of(hwnd) })
     }
 }
 
@@ -90,9 +90,7 @@ impl Default for WindowsBackend {
 
 impl Backend for WindowsBackend {
     fn displays(&self) -> Vec<Display> {
-        let mut out: Vec<Display> = Vec::new();
-        // SAFETY: `collect_monitor` only pushes into the Vec pointed at by dwdata, which outlives the call.
-        let _ = unsafe { EnumDisplayMonitors(None, None, Some(collect_monitor), LPARAM(&mut out as *mut Vec<Display> as isize)) };
+        let mut out: Vec<Display> = monitors().into_iter().filter_map(display).collect();
         out.sort_by(|a, b| a.bounds.x.total_cmp(&b.bounds.x).then(a.bounds.y.total_cmp(&b.bounds.y)));
         out
     }
@@ -114,6 +112,7 @@ impl Backend for WindowsBackend {
         if unsafe { IsZoomed(hwnd) }.as_bool() {
             let _ = unsafe { ShowWindow(hwnd, SW_RESTORE) };
         }
+        let (frame, _) = physical(frame);
         let scale = unsafe { GetDpiForWindow(hwnd) };
         place(hwnd, frame);
         // A window crossing onto a differently scaled monitor is rescaled by Windows as it arrives,
@@ -228,7 +227,7 @@ impl Backend for WindowsBackend {
         if belongs_to_the_shell(hwnd) {
             return Some(false);
         }
-        let frame = window_rect(hwnd)?;
+        let frame = logical(window_rect(hwnd)?);
         Some(self.displays().iter().any(|d| frame.x <= d.bounds.x && frame.y <= d.bounds.y && frame.w >= d.bounds.w && frame.h >= d.bounds.h))
     }
 
@@ -259,7 +258,8 @@ impl Backend for WindowsBackend {
     }
 
     fn warp_cursor(&self, x: f64, y: f64) {
-        let _ = unsafe { windows::Win32::UI::WindowsAndMessaging::SetCursorPos(x as i32, y as i32) };
+        let (at, _) = physical(Rect::new(x, y, 0.0, 0.0));
+        let _ = unsafe { windows::Win32::UI::WindowsAndMessaging::SetCursorPos(at.x as i32, at.y as i32) };
     }
 }
 
@@ -311,14 +311,12 @@ extern "system" fn collect_hwnd(hwnd: HWND, lparam: LPARAM) -> BOOL {
     true.into()
 }
 
-extern "system" fn collect_monitor(monitor: HMONITOR, _: HDC, _: *mut RECT, lparam: LPARAM) -> BOOL {
-    // SAFETY: `displays` passes a pointer to a live Vec<Display> and blocks until EnumDisplayMonitors returns.
-    let out = unsafe { &mut *(lparam.0 as *mut Vec<Display>) };
+fn display(monitor: HMONITOR) -> Option<Display> {
     let mut info = MONITORINFOEXW { monitorInfo: MONITORINFO { cbSize: std::mem::size_of::<MONITORINFOEXW>() as u32, ..Default::default() }, ..Default::default() };
-    if unsafe { GetMonitorInfoW(monitor, &mut info as *mut _ as *mut MONITORINFO) }.as_bool() {
-        out.push(Display { id: device_id(&info.szDevice), bounds: rect_of(info.monitorInfo.rcMonitor), work_area: rect_of(info.monitorInfo.rcWork) });
+    if !unsafe { GetMonitorInfoW(monitor, &mut info as *mut _ as *mut MONITORINFO) }.as_bool() {
+        return None;
     }
-    true.into()
+    Some(Display { id: device_id(&info.szDevice), bounds: logical(rect_of(info.monitorInfo.rcMonitor)), work_area: logical(rect_of(info.monitorInfo.rcWork)) })
 }
 
 /// A stable id per display. `HMONITOR` is transient, so the adapter's device name is hashed instead.

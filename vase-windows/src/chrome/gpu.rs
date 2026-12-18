@@ -29,6 +29,7 @@ use vase_core::chrome::theme::{palette, style, Role, Style};
 use vase_core::geometry::Rect;
 
 use super::system;
+use crate::win32::physical;
 
 /// The vase chrome's window class. Registered once; the first `Surface` does it.
 const CLASS: PCWSTR = windows::core::w!("vase_chrome");
@@ -145,6 +146,8 @@ pub struct Surface {
     /// Reallocated whenever the surface changes size.
     surface: Option<IDCompositionSurface>,
     size: (u32, u32),
+    /// Physical pixels per logical unit on the monitor the surface last drew on.
+    scale: f64,
     visible: bool,
 }
 
@@ -174,23 +177,26 @@ impl Surface {
             let target = gpu.dcomp.CreateTargetForHwnd(hwnd, true)?;
             let visual = gpu.dcomp.CreateVisual()?;
             target.SetRoot(&visual)?;
-            Ok(Surface { hwnd, _target: target, visual, surface: None, size: (0, 0), visible: false })
+            Ok(Surface { hwnd, _target: target, visual, surface: None, size: (0, 0), scale: 1.0, visible: false })
         }
     }
 
     /// Like `draw`, for a surface whose paint is an outline: the middle stays clickable.
     pub fn draw_outline(&mut self, gpu: &Gpu, rect: Rect, band: f64, paint: impl FnOnce(&ID2D1DeviceContext)) -> Result<()> {
         self.draw(gpu, rect, paint)?;
-        self.keep_only_the_frame(band as i32);
+        self.keep_only_the_frame((band * self.scale).ceil() as i32);
         Ok(())
     }
 
-    /// Move the window to `rect` and draw into it. `paint` runs with the origin already at the
-    /// surface's top-left, so it can work in bar-local coordinates.
+    /// Move the window to the logical `rect` and draw into it. `paint` runs with the origin already
+    /// at the surface's top-left, so it can work in bar-local coordinates, and in logical units: the
+    /// target's DPI scales them to the monitor's pixels.
     pub fn draw(&mut self, gpu: &Gpu, rect: Rect, paint: impl FnOnce(&ID2D1DeviceContext)) -> Result<()> {
-        let size = (rect.w.max(1.0) as u32, rect.h.max(1.0) as u32);
+        let (px, scale) = physical(rect);
+        self.scale = scale;
+        let size = (px.w.max(1.0) as u32, px.h.max(1.0) as u32);
         unsafe {
-            SetWindowPos(self.hwnd, Some(HWND_TOPMOST), rect.x as i32, rect.y as i32, size.0 as i32, size.1 as i32, SWP_NOACTIVATE)?;
+            SetWindowPos(self.hwnd, Some(HWND_TOPMOST), px.x as i32, px.y as i32, size.0 as i32, size.1 as i32, SWP_NOACTIVATE)?;
             if self.surface.is_none() || self.size != size {
                 let surface = gpu.dcomp.CreateSurface(size.0, size.1, DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_ALPHA_MODE_PREMULTIPLIED)?;
                 self.visual.SetContent(&surface)?;
@@ -209,10 +215,12 @@ impl Surface {
             };
             let bitmap: ID2D1Bitmap1 = gpu.d2d.CreateBitmapFromDxgiSurface(&dxgi, Some(&props))?;
             gpu.d2d.SetTarget(&bitmap);
+            gpu.d2d.SetDpi((96.0 * scale) as f32, (96.0 * scale) as f32);
             gpu.d2d.BeginDraw();
             // The composition surface is atlased, so BeginDraw hands back an offset into a shared
-            // texture; shifting by it lets everything below draw from (0, 0).
-            gpu.d2d.SetTransform(&windows_numerics::Matrix3x2::translation(offset.x as f32, offset.y as f32));
+            // texture; shifting by it lets everything below draw from (0, 0). The offset is in pixels and
+            // the transform in logical units.
+            gpu.d2d.SetTransform(&windows_numerics::Matrix3x2::translation((offset.x as f64 / scale) as f32, (offset.y as f64 / scale) as f32));
             gpu.d2d.Clear(Some(&D2D1_COLOR_F::default()));
             paint(&gpu.d2d);
             gpu.d2d.EndDraw(None, None)?;

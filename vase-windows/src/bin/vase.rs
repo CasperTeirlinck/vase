@@ -85,6 +85,7 @@ fn main() {
         }
     };
     let daemon = Rc::new(RefCell::new(Vase::new(model, backend, painter, windows, paths, main_screen, screens_cg, display_ids)));
+    vase_windows::set_app_chords(daemon.borrow().app_hotkey_chords());
     // Armed before the hooks exist: nothing has been moved yet (adoption above only reads frames), so
     // a panic before install has nothing to undo; the guard just becomes a no-op restore.
     let _guard = RestoreGuard(Rc::clone(&daemon));
@@ -130,9 +131,10 @@ fn main() {
                 vase_windows::set_modal(d.modal());
                 intercepted
             }
-            // Busy mid-operation. An overlay's key has to be swallowed either way, or it lands in
-            // the focused app; with nothing modal open the router should see it as usual.
-            Err(_) if vase_windows::modal() => {
+            // Busy mid-operation, which reading another process's window title during a reconcile
+            // is often enough. An overlay's key or an app-focus chord has to be swallowed either way,
+            // or it lands in the focused app; anything else the router should see as usual.
+            Err(_) if vase_windows::modal() || vase_windows::is_app_chord(key) => {
                 queue_key.borrow_mut().push_back(Box::new(move |d: &mut Vase| {
                     d.intercept_key(key);
                 }));
@@ -231,6 +233,7 @@ fn run_message_loop(daemon: &Rc<RefCell<Vase>>, deferred: &Deferred) {
         }
         if vase_windows::take_reload_config() {
             daemon.borrow_mut().reload_config();
+            vase_windows::set_app_chords(daemon.borrow().app_hotkey_chords());
         }
         if vase_windows::take_resync() {
             daemon.borrow_mut().resync();

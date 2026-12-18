@@ -10,9 +10,12 @@ mod win32;
 
 use std::os::windows::io::IntoRawHandle;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::Console::{SetStdHandle, STD_ERROR_HANDLE, STD_OUTPUT_HANDLE};
+
+use vase_core::input::Key;
 
 /// Posted to the daemon's thread when the icon worker has something to hand over. The run loop
 /// redraws on it, so an icon appears as soon as it resolves rather than at the next unrelated redraw.
@@ -24,6 +27,7 @@ static RELOAD_CONFIG: AtomicBool = AtomicBool::new(false);
 static RESYNC: AtomicBool = AtomicBool::new(false);
 static HELP: AtomicBool = AtomicBool::new(false);
 static MODAL: AtomicBool = AtomicBool::new(false);
+static APP_CHORDS: Mutex<Vec<Key>> = Mutex::new(Vec::new());
 
 // Whether an overlay is taking keys, mirrored out of the daemon. The keyboard hook can be re-entered
 // while the daemon is mid-operation and unable to answer, and a key belonging to an open overlay
@@ -33,6 +37,15 @@ pub fn set_modal(open: bool) {
 }
 pub fn modal() -> bool {
     MODAL.load(Ordering::SeqCst)
+}
+
+// The app-focus chords, mirrored out of the daemon for the same reason: one pressed while the daemon
+// is busy has to wait for it rather than fall through to the focused app.
+pub fn set_app_chords(chords: Vec<Key>) {
+    *APP_CHORDS.lock().unwrap() = chords;
+}
+pub fn is_app_chord(key: Key) -> bool {
+    APP_CHORDS.lock().unwrap().contains(&key)
 }
 
 /// Point stdout and stderr at the log file. vase is a windows-subsystem process, so it owns no

@@ -12,9 +12,11 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, SetWindowsHookExW, UnhookWindowsHookEx, HHOOK, KBDLLHOOKSTRUCT, MSLLHOOKSTRUCT, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_LBUTTONDOWN, WM_SYSKEYDOWN,
 };
 
+use vase_core::geometry::Rect;
 use vase_core::input::{Decision, InputCommand, Key, KeyRouter, Mods};
 
 use crate::keycode::{key_code, VK_ESCAPE};
+use crate::win32::logical;
 
 /// Swallow the event.
 const CONSUME: LRESULT = LRESULT(1);
@@ -22,7 +24,7 @@ const CONSUME: LRESULT = LRESULT(1);
 /// Stamped on the masking keystroke below, so the hook can tell it apart from a real one.
 const INJECTED_BY_VASE: usize = 0x7661_7365;
 
-/// Tap Ctrl so the app sees a key between Alt going down and coming back up.
+/// Tap Ctrl so the app sees a key between Alt or Win going down and coming back up.
 fn mask_modifier() {
     // A swallowed chord leaves the app having seen Alt pressed and released with nothing in between,
     // which is precisely the gesture that opens a menu bar. Ctrl masks it by doing nothing on its own.
@@ -125,7 +127,7 @@ fn handle_key(code: i32, wparam: WPARAM, lparam: LPARAM) -> bool {
     let Some(kc) = key_code(vk) else { return false };
     let key = Key { code: kc, mods };
 
-    STATE.with(|cell| {
+    let consumed = STATE.with(|cell| {
         // Modal overlays get first refusal, before the router. The shared borrow ends with the statement,
         // so it cannot overlap the `borrow_mut` below; the callback reaches into the daemon's cell, not this one.
         let intercepted = match cell.borrow().as_ref() {
@@ -144,20 +146,21 @@ fn handle_key(code: i32, wparam: WPARAM, lparam: LPARAM) -> bool {
         if now_armed != was_armed {
             (st.on_arm)(now_armed);
         }
-        let consumed = match decision {
+        match decision {
             Decision::PassThrough => false,
             Decision::Consume => true,
             Decision::ConsumeAndRun(cmd) => {
                 (st.on_command)(cmd);
                 true
             }
-        };
-        // Only the modifiers that make a window do something on their own need masking.
-        if consumed && (key.mods.alt || key.mods.meta) {
-            mask_modifier();
         }
-        consumed
-    })
+    });
+    // Only the modifiers that make a window do something on their own need masking: a lone Win opens
+    // Start, which takes the focus a hotkey just handed out.
+    if consumed && (mods.alt || mods.meta) {
+        mask_modifier();
+    }
+    consumed
 }
 
 extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -167,7 +170,8 @@ extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRES
         }
         // SAFETY: for WH_MOUSE_LL with code >= 0, lparam is an MSLLHOOKSTRUCT owned by the OS.
         let info = unsafe { &*(lparam.0 as *const MSLLHOOKSTRUCT) };
-        let point = (info.pt.x as f64, info.pt.y as f64);
+        let at = logical(Rect::new(info.pt.x as f64, info.pt.y as f64, 0.0, 0.0));
+        let point = (at.x, at.y);
         STATE.with(|cell| {
             let st = cell.borrow();
             st.as_ref().is_some_and(|st| (st.on_click)(point))

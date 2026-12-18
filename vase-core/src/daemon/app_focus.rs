@@ -14,6 +14,11 @@ impl<B: Backend, C: Painter> Daemon<B, C> {
         self.app_hotkeys.iter().find(|h| h.key == key).map(|h| h.app.clone())
     }
 
+    /// Every configured app-focus chord.
+    pub fn app_hotkey_chords(&self) -> Vec<Key> {
+        self.app_hotkeys.iter().map(|h| h.key).collect()
+    }
+
     /// Re-read config.toml and apply it (the menu-bar "Reload config" action).
     pub fn reload_config(&mut self) {
         let config = self.paths.config.as_deref().map(crate::config::Config::load).unwrap_or_default();
