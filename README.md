@@ -78,7 +78,9 @@ unzip it, and move `vase.app` to Applications.
 or `cargo build --release` if you just want the binary.
 
 On first launch, grant **Accessibility** and **Input Monitoring** in System
-Settings → Privacy & Security. vase runs as a menu-bar accessory (no Dock icon),
+Settings → Privacy & Security. On macOS 27.3 and later, Accessibility for apps
+like vase moved to **System & App Protection Override**, and you add vase there
+by hand. vase runs as a menu-bar accessory (no Dock icon),
 adopts your open windows as tabs on start, and **restores every window to its
 original frame on exit**.
 
