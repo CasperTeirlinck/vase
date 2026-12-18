@@ -13,6 +13,18 @@ use vase_core::tree::WindowId;
 extern "C" {
     fn CGWarpMouseCursorPosition(new_cursor_position: CGPoint) -> i32;
     fn CGAssociateMouseAndMouseCursorPosition(connected: i32) -> i32;
+    fn CGRequestListenEventAccess() -> bool;
+}
+
+/// Ask macOS for Accessibility and Input Monitoring, which lists the responsible app (the terminal under `cargo run`) in
+/// System Settings and shows the grant dialogs.
+pub fn request_permissions() {
+    let prompt = unsafe { CFString::wrap_under_get_rule(accessibility_sys::kAXTrustedCheckOptionPrompt) };
+    let options = CFDictionary::from_CFType_pairs(&[(prompt, core_foundation::boolean::CFBoolean::true_value())]);
+    unsafe {
+        accessibility_sys::AXIsProcessTrustedWithOptions(options.as_concrete_TypeRef());
+        CGRequestListenEventAccess();
+    }
 }
 
 /// Move the mouse cursor to a global display point (top-left origin).

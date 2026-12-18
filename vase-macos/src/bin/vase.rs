@@ -64,8 +64,8 @@ fn main() {
         windows.adopt(w, minimized.contains(&w.id));
         live.push(LiveWindow { id: w.id, app: w.app.clone(), title: w.title.clone(), screen: screen_of(w.frame, &screens_cg) });
     }
-    if live.iter().any(|w| w.title.is_empty()) {
-        eprintln!("warning: some window titles are empty; grant Screen Recording permission so titles show.");
+    if onscreen.iter().any(|w| w.layer == 0 && w.title.is_empty()) {
+        eprintln!("warning: some window titles are empty; grant Screen Recording permission: vase skips untitled windows.");
     }
     println!("adopted {} windows as tabs.", live.len());
 
@@ -101,7 +101,8 @@ fn main() {
     let tap = match EventTap::install(router, on_command, on_click, on_key_intercept, on_arm) {
         Some(t) => t,
         None => {
-            eprintln!("could not install event tap - grant Accessibility AND Input Monitoring.");
+            vase_macos::cg::request_permissions();
+            eprintln!("could not install event tap - grant Accessibility (System & App Protection Override on macOS 27.3+) AND Input Monitoring, then relaunch.");
             // Nothing has been moved yet (no render has run), so it is safe that process::exit skips the RestoreGuard destructor here.
             std::process::exit(1);
         }
