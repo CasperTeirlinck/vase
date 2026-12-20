@@ -15,6 +15,7 @@ build:
 
 test:
     cargo test {{ host_crates }}
+    cd vase-chrome && node --test
 
 check:
     cargo clippy {{ host_crates }} --all-targets -- -D warnings

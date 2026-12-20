@@ -183,6 +183,35 @@ style = "native" # or "powerline"
 Edit it from the menu-bar / tray **Settings** item, then **Reload config** to
 apply it without restarting.
 
+## Browser extension
+
+The browser extension in `vase-chrome/` brings the same navigation and shortcuts to the browser.
+
+The prefix is `⌃a` on Windows and `⌘a` on macOS, and the inner prefix `⌃e` / `⌘e` acts on tab
+groups. The keys live in the page, so they don't work on `chrome://` pages, the new tab page, or while the address bar has focus. Check it under `chrome://extensions/shortcuts`.
+
+| Key                   | Action                                   |
+| --------------------- | ---------------------------------------- |
+| `c`                   | new tab                                  |
+| `.` / `,`             | next / previous tab                      |
+| `1`-`9`               | jump to tab _n_                          |
+| `l`                   | last-used tab                            |
+| `⇧,` / `⇧.`           | move the tab left / right                |
+| `w`                   | tab switcher across every window         |
+| `!`                   | move the tab into its own window         |
+| `x`                   | close the tab                            |
+| `s`                   | group the tab, or a new tab in its group |
+| `[` / `]`             | cycle the tabs of the group              |
+| prefix again          | select all                               |
+| `?`                   | the key list                             |
+| inner `.` `,` `1`-`9` | the tab keys, within the group           |
+| inner `⇧,` / `⇧.`     | move the tab within the group            |
+| inner `t`             | rename the group                         |
+
+`⌃↑` / `⌃↓` (`⌘` or `⌥` on macOS) scroll three lines with no prefix, like
+`C-Up` / `C-Down` in tmux. Splitting stays with vase: `!` gives the tab its own
+window, which vase can split like any other.
+
 ## Limitations
 
 - On macOS, with pure Accessibility a window can only be raised above another

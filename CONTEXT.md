@@ -27,6 +27,8 @@ between `CONTEXT.md` and the code should not have to translate.
 | **Theme**              | A style plus the palette it is drawn in. The native style takes its colors from the system instead, so only the powerline style reads the palette.                                                                                      | `chrome::theme::Theme`        | —                                 |
 | **Prefix**             | The modal chord that arms vase to receive the next keystroke as a command. Two of them: `⌥a` for tabs and panes, `⌥e` redirecting the tab keys at the focused stack.                                                                   | `KeyRouter`, `keymap::router` | tmux prefix                       |
 | **Registry**           | What vase knows about each adopted window outside the layout: its app, title, pre-adoption frame, minimized state, last placement.                                                                                                     | `registry::Registry`          | —                                 | ra  |
+| **Browser tab**        | A tab inside a browser window, driven by the vase-chrome extension on the app layer. Not a **Tab** or a **Stack item**: vase never sees it, only the window that holds it.                                                              | `vase-chrome`                 | a tmux _window_                   |
+| **Tab group**          | A browser's own group of browser tabs. The extension's inner prefix acts on it the way vase's `⌥e` acts on a **Stack**.                                                                                                                 | `vase-chrome`                 | inner-tmux session                |
 
 ## Architecture
 
