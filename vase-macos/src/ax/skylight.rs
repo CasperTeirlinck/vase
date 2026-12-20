@@ -1,5 +1,7 @@
 use accessibility_sys::{kAXRaiseAction, AXUIElementPerformAction, AXUIElementRef};
-use core_foundation::base::TCFType;
+use core_foundation::array::{CFArray, CFArrayRef};
+use core_foundation::base::{CFType, TCFType};
+use core_foundation::number::CFNumber;
 use core_foundation::string::CFString;
 
 // Private HIServices function mapping an AXUIElement to its CoreGraphics window id. Not exposed by accessibility-sys; links via ApplicationServices.
@@ -19,6 +21,23 @@ extern "C" {
     fn GetProcessForPID(pid: i32, psn: *mut ProcessSerialNumber) -> i32;
     fn _SLPSSetFrontProcessWithOptions(psn: *const ProcessSerialNumber, wid: u32, mode: u32) -> i32;
     fn SLPSPostEventRecordTo(psn: *const ProcessSerialNumber, bytes: *const u8) -> i32;
+}
+
+// Private SkyLight Space queries, linked like the SLPS* symbols above.
+extern "C" {
+    fn SLSMainConnectionID() -> i32;
+    fn SLSCopySpacesForWindows(cid: i32, selector: i32, window_ids: CFArrayRef) -> CFArrayRef;
+}
+// kCGSSpaceIncludesOthers | kCGSSpaceIncludesUser from the reverse-engineered CGS headers: only the Spaces that no
+// display is showing.
+const SPACES_OTHER: i32 = 6;
+
+/// Whether the window belongs to a Space that no display is showing.
+pub(super) fn on_other_space(window_id: u32) -> bool {
+    let ids = CFArray::from_CFTypes(&[CFNumber::from(window_id as i64)]);
+    let spaces = unsafe { SLSCopySpacesForWindows(SLSMainConnectionID(), SPACES_OTHER, ids.as_concrete_TypeRef()) };
+    // No answer from SkyLight counts as another Space, so the window keeps its tab.
+    spaces.is_null() || !unsafe { CFArray::<CFType>::wrap_under_create_rule(spaces) }.is_empty()
 }
 
 /// Give a specific window keyboard focus regardless of display or Space.

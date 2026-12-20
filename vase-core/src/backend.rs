@@ -38,6 +38,12 @@ pub trait Backend {
     /// Like `minimized`, for a window not yet tracked.
     fn minimized_info(&mut self, info: &WindowInfo) -> Option<bool>;
 
+    /// Whether an off-screen window was closed by its app but kept alive, rather than sitting on another Space or in
+    /// a hidden app.
+    fn ordered_out(&mut self, _window: WindowId) -> bool {
+        false
+    }
+
     fn set_minimized(&mut self, window: WindowId, minimized: bool);
 
     /// Whether the window owns the whole display.

@@ -161,10 +161,11 @@ impl<B: Backend, C: Painter> Daemon<B, C> {
                 continue;
             }
             // Off the on-screen list: minimized windows keep their tab; a window still on another Space keeps its
-            // tab too; only a window gone from every Space is really closed, so remove it.
+            // tab too. A window gone from every Space is closed, and so is one that its app ordered out (a window
+            // that the app keeps alive after its close button), so remove both.
             if self.backend.minimized(id) == Some(true) {
                 self.windows.set_minimized(id, true);
-            } else if elsewhere.contains(&id) {
+            } else if elsewhere.contains(&id) && !self.backend.ordered_out(id) {
                 off_workspace.insert(id);
                 continue;
             } else {

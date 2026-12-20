@@ -8,11 +8,12 @@ use core_foundation::base::{CFRelease, CFTypeRef, TCFType};
 use core_foundation::boolean::CFBoolean;
 use core_foundation::string::CFString;
 use core_graphics::geometry::{CGPoint, CGSize};
+use objc2_app_kit::NSRunningApplication;
 use vase_core::backend::{Backend, Display, WindowInfo};
 use vase_core::geometry::Rect;
 use vase_core::tree::WindowId;
 
-use super::skylight::focus_window_skylight;
+use super::skylight::{focus_window_skylight, on_other_space};
 use super::{read_bool_attr, read_string_attr, MacBackend};
 
 unsafe fn set_point(el: AXUIElementRef, x: f64, y: f64) {
@@ -108,6 +109,13 @@ impl Backend for MacBackend {
     fn minimized(&mut self, window: WindowId) -> Option<bool> {
         let el = self.resolve_known(window)?;
         unsafe { read_bool_attr(el, "AXMinimized") }
+    }
+
+    fn ordered_out(&mut self, window: WindowId) -> bool {
+        let Some(pid) = self.known.get(&window).map(|w| w.pid) else { return false };
+        // A hidden app orders its windows out too, but it gets them back on unhide, so they keep their tab.
+        let hidden = NSRunningApplication::runningApplicationWithProcessIdentifier(pid).is_some_and(|app| app.isHidden());
+        !hidden && !on_other_space(window.0 as u32)
     }
 
     fn minimized_info(&mut self, info: &WindowInfo) -> Option<bool> {
