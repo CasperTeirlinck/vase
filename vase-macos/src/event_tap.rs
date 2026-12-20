@@ -11,6 +11,17 @@ use vase_core::input::{Decision, InputCommand, Key, KeyRouter, Mods};
 
 use crate::keycode::{key_code, VK_ESC};
 
+#[link(name = "Carbon", kind = "framework")]
+extern "C" {
+    fn IsSecureEventInputEnabled() -> u8;
+}
+
+/// Whether macOS withholds key events from every event tap, while an app holds Secure Event Input (a focused password
+/// field, for example).
+pub fn input_blocked() -> bool {
+    unsafe { IsSecureEventInputEnabled() != 0 }
+}
+
 struct State {
     router: KeyRouter,
     on_command: Box<dyn Fn(InputCommand)>,

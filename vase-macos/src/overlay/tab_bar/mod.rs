@@ -115,9 +115,16 @@ fn badge_dot(mtm: MainThreadMarker, x: f64, y: f64) -> Retained<NSBox> {
     dot(mtm, x, y, 6.0, &badge_red())
 }
 
-/// The prefix indicator: accent when the prefix chord is armed, dim grey otherwise.
+/// The prefix indicator: red while Secure Event Input keeps the prefix from reaching vase, accent when the prefix chord
+/// is armed, dim grey otherwise.
 fn prefix_dot(mtm: MainThreadMarker, x: f64, d: f64, armed: bool) -> Retained<NSBox> {
-    let color = if armed { accent() } else { dim_col() };
+    let color = if crate::event_tap::input_blocked() {
+        badge_red()
+    } else if armed {
+        accent()
+    } else {
+        dim_col()
+    };
     dot(mtm, x.round(), ((bar_height() - d) / 2.0).round(), d, &color)
 }
 

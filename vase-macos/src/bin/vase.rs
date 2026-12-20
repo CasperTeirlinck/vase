@@ -132,6 +132,7 @@ fn run_event_loop(mtm: objc2::MainThreadMarker, daemon: &Rc<RefCell<Vase>>, tap:
     let app = NSApplication::sharedApplication(mtm);
     let mode = unsafe { NSDefaultRunLoopMode };
     let mut wake = 0u32;
+    let mut input_blocked = false;
     while !vase_macos::should_quit() && !daemon.borrow().quit_requested() {
         // A hand-rolled event loop gets no per-event pool from `NSApplication::run`, so drain one each pass or every
         // autoreleased AppKit object (running apps, screens, dates) lives forever.
@@ -166,9 +167,15 @@ fn run_event_loop(mtm: objc2::MainThreadMarker, daemon: &Rc<RefCell<Vase>>, tap:
             daemon.borrow_mut().tick_reframe();
             wake += 1;
             // The window-list diff is expensive, so reconcile only every ~4th wake (~100 ms).
-            if wake % 4 == 0 {
+            if wake.is_multiple_of(4) {
                 daemon.borrow_mut().reconcile();
                 daemon.borrow_mut().warm_icons();
+                // Redraw the prefix dot when Secure Event Input starts or stops blocking the tap.
+                let blocked = vase_macos::event_tap::input_blocked();
+                if blocked != input_blocked {
+                    input_blocked = blocked;
+                    daemon.borrow_mut().refresh();
+                }
             }
         });
     }
