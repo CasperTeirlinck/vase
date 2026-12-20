@@ -74,6 +74,8 @@ pub struct Daemon<B: Backend, C: Painter> {
     tab_titles: bool,
     /// Managed windows currently on another workspace.
     off_workspace: HashSet<WindowId>,
+    /// On-screen windows that the backend reported as popups, so they are not asked about again while they stay.
+    turned_away: HashSet<WindowId>,
     /// Polls to skip OS-focus-following after our own focus command, so the window list's lag on a just-raised window doesn't flip focus back (a flicker).
     focus_cooldown: u32,
     /// Last observed OS-frontmost window, so focus-follow is edge-triggered (fires only on a real change).
@@ -144,6 +146,7 @@ impl<B: Backend, C: Painter> Daemon<B, C> {
             focus_border: config.focus_border,
             tab_titles: config.tab_titles,
             off_workspace: HashSet::new(),
+            turned_away: HashSet::new(),
             focus_cooldown: 0,
             last_front: None,
             last_focused: None,

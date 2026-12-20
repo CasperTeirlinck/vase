@@ -136,11 +136,19 @@ impl<B: Backend, C: Painter> Daemon<B, C> {
         let model_set: HashSet<WindowId> = model_ids.iter().copied().collect();
 
         let mut changed = false;
+        // A turned-away window that leaves the screen is checked afresh if it comes back.
+        self.turned_away.retain(|id| current_ids.contains(id));
         for w in &current {
-            if !model_set.contains(&w.id) {
+            if !model_set.contains(&w.id) && !self.turned_away.contains(&w.id) {
                 // Only tile standard windows: a transient popup (download bubble, panel) reports a non-standard AX subrole and adopting one causes a focus/re-tile flicker loop.
-                // A window turned away here is re-checked each poll.
-                if !adoptable(w, self.backend.tileable(w)) {
+                // A popup is settled for as long as it stays on screen, so drop the backend's handle on it. A window whose
+                // type can't be read yet is re-checked each poll.
+                let tileable = self.backend.tileable(w);
+                if tileable == Some(false) {
+                    self.turned_away.insert(w.id);
+                    self.backend.forget(w.id);
+                }
+                if !adoptable(w, tileable) {
                     continue;
                 }
                 self.adopt(w);
