@@ -27,11 +27,23 @@ pub struct Config {
     pub tab_titles: bool,
     /// Draw the accent outline around the focused pane of a split tab; off by default.
     pub focus_border: bool,
+    /// Show a CPU graph and a memory bar in the menu bar (macOS); on by default.
+    pub menu_bar_stats: bool,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { app_focus: Vec::new(), favorites: Vec::new(), theme: Theme::DEFAULT, mark: Mark::Logo, bar_position: None, windowless: Windowless::Seen, tab_titles: true, focus_border: false }
+        Config {
+            app_focus: Vec::new(),
+            favorites: Vec::new(),
+            theme: Theme::DEFAULT,
+            mark: Mark::Logo,
+            bar_position: None,
+            windowless: Windowless::Seen,
+            tab_titles: true,
+            focus_border: false,
+            menu_bar_stats: true,
+        }
     }
 }
 
@@ -51,9 +63,9 @@ impl Config {
                 return Config::default();
             }
         };
-        let RawConfig { app_focus, favorites, theme, tabbar, focus_border } = raw;
+        let RawConfig { app_focus, favorites, theme, tabbar, focus_border, menu_bar_stats } = raw;
         let (mark, bar_position, windowless, tab_titles) = tabbar.resolve();
-        Config { app_focus: hotkeys(app_focus), favorites, theme: theme.resolve(), mark, bar_position, windowless, tab_titles, focus_border }
+        Config { app_focus: hotkeys(app_focus), favorites, theme: theme.resolve(), mark, bar_position, windowless, tab_titles, focus_border, menu_bar_stats }
     }
 
     pub fn ensure(path: &Path) {
@@ -94,6 +106,12 @@ struct RawConfig {
     tabbar: RawTabbar,
     #[serde(default)]
     focus_border: bool,
+    #[serde(default = "on")]
+    menu_bar_stats: bool,
+}
+
+fn on() -> bool {
+    true
 }
 
 /// Resolve each configured chord, dropping (with a warning) the ones that name no key.

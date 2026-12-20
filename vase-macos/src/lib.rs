@@ -5,6 +5,7 @@ pub mod event_tap;
 pub mod keycode;
 pub mod overlay;
 pub mod paths;
+pub mod stats;
 pub mod status;
 
 use std::sync::atomic::{AtomicBool, Ordering};

@@ -10,7 +10,7 @@ define_class!(
     // SAFETY: NSObject has no subclassing requirements and StatusHandler holds no Rust Drop state.
     #[unsafe(super(NSObject))]
     #[name = "VaseStatusHandler"]
-    struct StatusHandler;
+    pub(crate) struct StatusHandler;
 
     impl StatusHandler {
         // Native About panel, with the version and tagline supplied so it is correct even when run unbundled.
@@ -48,6 +48,11 @@ define_class!(
             }
         }
 
+        #[unsafe(method(openActivityMonitor:))]
+        fn open_activity_monitor(&self, _sender: Option<&AnyObject>) {
+            let _ = std::process::Command::new("open").args(["-b", "com.apple.ActivityMonitor"]).spawn();
+        }
+
         // Ask the run loop to exit; the main loop then restores every window.
         #[unsafe(method(quit:))]
         fn quit(&self, _sender: Option<&AnyObject>) {
@@ -59,7 +64,7 @@ define_class!(
 );
 
 impl StatusHandler {
-    fn new() -> Retained<Self> {
+    pub(crate) fn new() -> Retained<Self> {
         let this = Self::alloc().set_ivars(());
         unsafe { msg_send![super(this), init] }
     }

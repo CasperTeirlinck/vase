@@ -7,6 +7,9 @@ favorites = []
 # Outline the focused pane with an accent border when a tab is split. Off by default.
 focus_border = false
 
+# A CPU graph and a memory bar in the menu bar, next to the vase icon. macOS only. On by default.
+menu_bar_stats = true
+
 # Theme: how the chrome is drawn, and the colors it is drawn in.
 # style = "native" (the default) draws the platform's own design language: Liquid Glass on macOS, Fluent on
 # Windows, taking its colors, font, and accent from the system, so the palette below does not apply to it.

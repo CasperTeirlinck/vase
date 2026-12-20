@@ -12,6 +12,7 @@ use vase_core::model::{Command, Effect};
 use vase_core::registry::Registry;
 use vase_core::state::LiveWindow;
 use vase_core::tree::WindowId;
+use vase_macos::stats::Stats;
 use vase_macos::{nsapp_init, AppKitPainter, EventTap, MacBackend};
 
 /// The daemon, bound to this platform's backend and painter.
@@ -47,6 +48,7 @@ fn main() {
     // same way for itself.
     let config = vase_macos::paths::load_config();
     vase_core::chrome::theme::set_theme(config.theme);
+    let mut stats = vase_macos::stats::Stats::install(mtm, config.menu_bar_stats);
     let bar_position = config.bar_position.unwrap_or(backend.default_bar_position());
     let screen_rects: Vec<Rect> = displays.iter().enumerate().map(|(i, d)| vase_core::chrome::usable(d.work_area, i == main_screen, bar_position)).collect();
 
@@ -125,13 +127,13 @@ fn main() {
     daemon.borrow_mut().warm_window_icons();
     daemon.borrow_mut().refresh();
 
-    run_event_loop(mtm, &daemon, &tap);
+    run_event_loop(mtm, &daemon, &tap, &mut stats);
     daemon.borrow_mut().restore();
     println!("vase daemon: stopped, windows restored.");
 }
 
 /// AppKit's event loop, ticking the daemon each wake, until the user quits, the kill chord, or a crash; nothing is parked off-screen, so an abrupt exit leaves windows visible.
-fn run_event_loop(mtm: objc2::MainThreadMarker, daemon: &Rc<RefCell<Vase>>, tap: &EventTap) {
+fn run_event_loop(mtm: objc2::MainThreadMarker, daemon: &Rc<RefCell<Vase>>, tap: &EventTap, stats: &mut Stats) {
     let app = NSApplication::sharedApplication(mtm);
     let mode = unsafe { NSDefaultRunLoopMode };
     let mut wake = 0u32;
@@ -157,6 +159,7 @@ fn run_event_loop(mtm: objc2::MainThreadMarker, daemon: &Rc<RefCell<Vase>>, tap:
             }
             if vase_macos::take_reload_config() {
                 daemon.borrow_mut().reload_config();
+                stats.set_enabled(vase_macos::paths::load_config().menu_bar_stats);
             }
             if vase_macos::take_resync() {
                 daemon.borrow_mut().resync();
@@ -168,6 +171,7 @@ fn run_event_loop(mtm: objc2::MainThreadMarker, daemon: &Rc<RefCell<Vase>>, tap:
             daemon.borrow_mut().tick_switcher();
             daemon.borrow_mut().tick_pane_picker();
             daemon.borrow_mut().tick_reframe();
+            stats.tick();
             wake += 1;
             // The window-list diff is expensive, so reconcile only every ~4th wake (~100 ms).
             if wake.is_multiple_of(4) {
