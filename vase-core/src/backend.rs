@@ -110,5 +110,12 @@ pub struct Display {
 
 /// Whether a window should be tiled.
 pub fn manageable(w: &WindowInfo) -> bool {
-    w.layer == 0 && !w.title.is_empty() && w.frame.w >= 40.0 && w.frame.h >= 40.0
+    w.layer == 0 && w.frame.w >= 40.0 && w.frame.h >= 40.0
+}
+
+/// Whether to adopt a manageable window, given the backend's `tileable` answer for it.
+pub fn adoptable(w: &WindowInfo, tileable: Option<bool>) -> bool {
+    // An untitled window is usually a helper, so it needs the backend to confirm a standard window. A titled one
+    // passes when the backend can't tell.
+    tileable.unwrap_or(!w.title.is_empty())
 }

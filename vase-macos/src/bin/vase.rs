@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use objc2_app_kit::{NSApplication, NSEventMask};
 use objc2_foundation::{NSDate, NSDefaultRunLoopMode};
-use vase_core::backend::{manageable, Backend};
+use vase_core::backend::{adoptable, manageable, Backend};
 use vase_core::daemon::{Daemon, Paths};
 use vase_core::geometry::{screen_of, Rect};
 use vase_core::input::{InputCommand, Key};
@@ -55,17 +55,20 @@ fn main() {
     let onscreen = backend.list_windows();
     let onscreen_ids: HashSet<WindowId> = onscreen.iter().map(|w| w.id).collect();
     let all = backend.all_windows();
-    let offscreen: Vec<_> = all.into_iter().filter(|w| !onscreen_ids.contains(&w.id) && manageable(w) && backend.minimized_info(w) == Some(true)).collect();
+    let offscreen: Vec<_> = all.into_iter().filter(|w| !onscreen_ids.contains(&w.id) && manageable(w) && adoptable(w, backend.tileable(w)) && backend.minimized_info(w) == Some(true)).collect();
+    let tiled: Vec<_> = onscreen.iter().filter(|w| manageable(w) && adoptable(w, backend.tileable(w))).collect();
     let minimized: HashSet<WindowId> = offscreen.iter().map(|w| w.id).collect();
 
     let mut windows = Registry::default();
     let mut live = Vec::new();
-    for w in onscreen.iter().filter(|w| manageable(w)).chain(offscreen.iter()) {
+    for w in tiled.into_iter().chain(offscreen.iter()) {
         windows.adopt(w, minimized.contains(&w.id));
         live.push(LiveWindow { id: w.id, app: w.app.clone(), title: w.title.clone(), screen: screen_of(w.frame, &screens_cg) });
     }
-    if onscreen.iter().any(|w| w.layer == 0 && w.title.is_empty()) {
-        eprintln!("warning: some window titles are empty; grant Screen Recording permission: vase skips untitled windows.");
+    // Some apps leave a standard window untitled, so only an all-untitled list points at a missing grant.
+    let layer0: Vec<_> = onscreen.iter().filter(|w| w.layer == 0).collect();
+    if !layer0.is_empty() && layer0.iter().all(|w| w.title.is_empty()) {
+        eprintln!("warning: no window titles are readable; grant Screen Recording permission so tabs show them.");
     }
     println!("adopted {} windows as tabs.", live.len());
 

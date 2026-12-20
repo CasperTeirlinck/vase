@@ -12,8 +12,22 @@ fn normal_titled_window_is_manageable() {
 }
 
 #[test]
-fn overlay_layer_and_untitled_and_tiny_are_not_manageable() {
+fn overlay_layer_and_tiny_are_not_manageable() {
     assert!(!manageable(&win(25, "Menu", 800.0, 600.0)));
-    assert!(!manageable(&win(0, "", 800.0, 600.0)));
     assert!(!manageable(&win(0, "Tip", 10.0, 10.0)));
+}
+
+#[test]
+fn an_untitled_window_is_adopted_only_when_confirmed_standard() {
+    let untitled = win(0, "", 800.0, 600.0);
+    assert!(adoptable(&untitled, Some(true)));
+    assert!(!adoptable(&untitled, None));
+    assert!(!adoptable(&untitled, Some(false)));
+}
+
+#[test]
+fn a_titled_window_is_adopted_unless_it_is_a_popup() {
+    let titled = win(0, "Editor", 800.0, 600.0);
+    assert!(adoptable(&titled, None));
+    assert!(!adoptable(&titled, Some(false)));
 }

@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::backend::{manageable, Backend, WindowInfo};
+use crate::backend::{adoptable, manageable, Backend, WindowInfo};
 use crate::geometry::{screen_of, Rect};
 use crate::model::{Command, Effect, Screen, Tab};
 use crate::tree::WindowId;
@@ -139,8 +139,8 @@ impl<B: Backend, C: Painter> Daemon<B, C> {
         for w in &current {
             if !model_set.contains(&w.id) {
                 // Only tile standard windows: a transient popup (download bubble, panel) reports a non-standard AX subrole and adopting one causes a focus/re-tile flicker loop.
-                // Fail open when the subrole can't be read (re-checked each poll).
-                if self.backend.tileable(w) == Some(false) {
+                // A window turned away here is re-checked each poll.
+                if !adoptable(w, self.backend.tileable(w)) {
                     continue;
                 }
                 self.adopt(w);

@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use windows::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
 use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, MsgWaitForMultipleObjectsEx, PeekMessageW, TranslateMessage, MSG, MWMO_INPUTAVAILABLE, PM_REMOVE, QS_ALLINPUT};
 
-use vase_core::backend::{manageable, Backend};
+use vase_core::backend::{adoptable, manageable, Backend};
 use vase_core::daemon::{Daemon, Paths};
 use vase_core::geometry::{screen_of, Rect};
 use vase_core::input::{InputCommand, Key};
@@ -63,7 +63,8 @@ fn main() {
     let current = backend.list_windows();
     let mut windows = Registry::default();
     let mut live = Vec::new();
-    for w in current.iter().filter(|w| manageable(w)) {
+    let tiled: Vec<_> = current.iter().filter(|w| manageable(w) && adoptable(w, backend.tileable(w))).collect();
+    for w in tiled {
         let minimized = backend.minimized(w.id) == Some(true);
         windows.adopt(w, minimized);
         live.push(LiveWindow { id: w.id, app: w.app.clone(), title: w.title.clone(), screen: screen_of(w.frame, &screens_cg) });
