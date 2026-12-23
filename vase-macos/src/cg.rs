@@ -48,7 +48,7 @@ pub fn screens() -> Vec<Rect> {
         .collect()
 }
 
-fn dict_i64(dict: &CFDictionary, key: &str) -> Option<i64> {
+pub(crate) fn dict_i64(dict: &CFDictionary, key: &str) -> Option<i64> {
     let k = CFString::new(key);
     let v = dict.find(k.as_CFTypeRef())?;
     let num = unsafe { CFType::wrap_under_get_rule(*v as _) };
