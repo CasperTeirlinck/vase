@@ -188,8 +188,10 @@ impl<B: Backend, C: Painter> Daemon<B, C> {
         }
         // Hide the overlays while the Space you're on shows a fullscreen window, so nothing is drawn over it. Key off
         // the frontmost window (always on the active Space), so a fullscreen video on another Space doesn't hide the
-        // bar on the Space you're actually looking at.
-        let fullscreen = current.first().and_then(|w| self.backend.fullscreen(w)).unwrap_or(false);
+        // bar on the Space you're actually looking at. A fullscreen app fronts a strip for its hidden toolbar, which
+        // reports itself as not fullscreen, so ask every on-screen window of the frontmost app.
+        let front_pid = current.first().map(|w| w.pid);
+        let fullscreen = current.iter().filter(|w| Some(w.pid) == front_pid).any(|w| self.backend.fullscreen(w) == Some(true));
         if fullscreen != self.fullscreen {
             self.fullscreen = fullscreen;
             self.refresh();
