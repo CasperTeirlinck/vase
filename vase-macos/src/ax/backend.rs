@@ -8,7 +8,7 @@ use core_foundation::base::{CFRelease, CFTypeRef, TCFType};
 use core_foundation::boolean::CFBoolean;
 use core_foundation::string::CFString;
 use core_graphics::geometry::{CGPoint, CGSize};
-use objc2_app_kit::NSRunningApplication;
+use objc2_app_kit::{NSApplicationActivationPolicy, NSRunningApplication};
 use vase_core::backend::{Backend, Display, WindowInfo};
 use vase_core::geometry::Rect;
 use vase_core::tree::WindowId;
@@ -101,7 +101,12 @@ impl Backend for MacBackend {
 
     /// A transient popup (download bubble, panel) reports a non-standard subrole; adopting one flickers.
     fn tileable(&mut self, info: &WindowInfo) -> Option<bool> {
-        let el = self.resolve(info)?;
+        let Some(el) = self.resolve(info) else {
+            // A system process with no Dock icon (WindowManager's Mission Control highlight, for one) draws windows
+            // that AX can't reach; turn them away rather than fall back to the title.
+            let regular = NSRunningApplication::runningApplicationWithProcessIdentifier(info.pid).is_some_and(|app| app.activationPolicy() == NSApplicationActivationPolicy::Regular);
+            return (!regular).then_some(false);
+        };
         let subrole = unsafe { read_string_attr(el, "AXSubrole") }?;
         Some(subrole == "AXStandardWindow")
     }
